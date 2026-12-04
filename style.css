@@ -49,6 +49,11 @@ button { cursor:pointer; }
 .primary { padding:1rem 1.6rem; border-radius:1rem; border:0; font-size:max(15px,1.2rem); font-weight:700; background:var(--y); color:var(--ink); white-space:nowrap; transition:transform .15s, filter .15s; }
 .primary:hover { filter:brightness(1.08); } .primary:active { transform:scale(.97); }
 .fine { margin:1.6rem 0 0; font-size:max(11px,.82rem); color:#ffffff80; max-width:38rem; line-height:1.6; }
+.fs-start { margin-top:1.2rem; display:inline-flex; align-items:center; gap:.6rem; padding:.75rem 1.3rem; border-color:#FFC53D99; font-size:max(14px,1.05rem); }
+.fs-start svg { width:1.2em; height:1.2em; }
+.fs-start b { font-size:.72em; padding:.15rem .55rem; border-radius:999px; background:var(--y); color:var(--ink); }
+.fs-start.on { border-color:#ffffff40; color:#ffffffb3; }
+.fs-start.on b { display:none; }
 #app:not([data-screen=start]) .start { display:none; }
 
 /* ── 선택지 ── */
@@ -80,6 +85,12 @@ button { cursor:pointer; }
 .node { width:.69rem; height:.69rem; transform:rotate(45deg); background:#ffffff55; transition:background .3s, box-shadow .3s; }
 .node.done { background:var(--y); } .node.now { background:var(--y); box-shadow:0 0 0 .3rem #FFC53D44; }
 #app:not([data-screen=play]) .prog, #app:not([data-screen=play]) .dialog, #app:not([data-screen=play]) .choices { display:none; }
+
+/* ── 일시정지 ── */
+.paused { position:absolute; inset:0; z-index:3; display:flex; flex-direction:column; gap:1rem; align-items:center; justify-content:center; background:#0C0B1C80; border:0; font-size:max(14px,1.1rem); color:#ffffffd9; animation:fade .2s both; }
+.paused-ico { width:6rem; height:6rem; border-radius:50%; display:grid; place-items:center; background:#ffffff26; border:1px solid #ffffff55; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+.paused-ico svg { width:46%; height:46%; }
+#app:not([data-screen=play]) .paused, #app:not([data-screen=play]) #pause { display:none; }
 
 /* ── 안내 ── */
 .notice { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:1rem 1.5rem; border-radius:1rem; background:#0C0B1Ce6; border:1px solid #ffffff33; font-size:max(14px,1.1rem); z-index:6; text-align:center; }

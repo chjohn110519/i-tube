@@ -71,8 +71,9 @@
   };
 
   const SFX_VOLUME = 1;      // 영상에 들어 있는 효과음
-  // 배경음악은 파일 자체를 16dB 낮춰 두었다. 아이폰은 volume 설정을 무시하기 때문이다.
-  const BGM_VOLUME = 0.9;
+  // 배경음악은 영상이 재생되지 않는 화면(시작·선택창·끝)에서만 나온다.
+  // 음량은 파일 자체를 11dB 낮춰 맞췄다. 아이폰은 volume 설정을 무시하기 때문이다.
+  const BGM_VOLUME = 1;
 
   // ───────────── 화면 요소 ─────────────
   const $ = (s, r = document) => r.querySelector(s);
@@ -82,9 +83,10 @@
   const segs = [...document.querySelectorAll('.seg')], nodes = [...document.querySelectorAll('.node')];
   const chip = $('#chip'), muteBtn = $('#mute'), bgm = $('#bgm');
   const notice = $('#notice'), tap = $('#tap');
+  const pauseBtn = $('#pause'), pausedEl = $('#paused'), nameInput = $('#name');
   const endEl = $('#end'), pay = $('#pay');
 
-  const state = { name: '', path: [], tags: [], clip: null, video: null, lineIdx: -1, asking: false, muted: false, typing: 0, lastFocus: null };
+  const state = { name: '', path: [], tags: [], clip: null, video: null, lineIdx: -1, asking: false, paused: false, muted: false, typing: 0, lastFocus: null };
   const videos = {};
   const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -125,8 +127,10 @@
   // play()는 클릭 처리 안에서 바로 불러야 브라우저가 소리 재생을 허용한다.
   function playClip(id, via) {
     const prev = state.video, v = getVideo(id), c = STORY[id];
-    state.clip = id; state.video = v; state.lineIdx = -1; state.asking = false;
+    state.clip = id; state.video = v; state.lineIdx = -1; state.asking = false; state.paused = false;
     hideChoices(); say(null);
+    setBgm(false);
+    pauseBtn.hidden = false; showPauseUi();
     try { v.currentTime = 0; } catch (e) { /* 아직 불러오기 전 */ }
     v.muted = state.muted; v.volume = SFX_VOLUME;
 
@@ -186,13 +190,13 @@
   function onEnded(id) {
     const c = STORY[id];
     segs[c.step].style.setProperty('--p', 1);
+    pauseBtn.hidden = true;
+    setBgm(true);   // 영상이 멈춘 화면에서는 음악이 흐른다
     if (!c.choices) { showEnd(c); return; }
     state.asking = true;
     nodes[c.step].classList.add('now');
     say(resolve(c.ask));
-    const last = c.choices === 'ending';
-    if (last) stopBgm();   // 마지막 선택부터는 음악 없이 영상 소리만
-    showChoices(last ? ENDING_CHOICES : c.choices);
+    showChoices(c.choices === 'ending' ? ENDING_CHOICES : c.choices);
   }
 
   function showChoices(list) {
@@ -208,8 +212,7 @@
       b.dataset.index = i;
       choiceRow.append(b);
     });
-    choicesEl.hidden = false;
-    choiceRow.firstElementChild.focus({ preventScroll: true });
+    choicesEl.hidden = false;   // 자동으로 포커스를 주지 않는다: 스페이스를 눌렀다가 실수로 고르는 일을 막기 위해
   }
 
   function hideChoices() { choicesEl.hidden = true; choiceRow.textContent = ''; }
@@ -274,7 +277,6 @@
     endEl.hidden = true;
     state.path = []; state.tags = [];
     app.dataset.screen = 'play';
-    startBgm();
     playClip('intro', 'flash');
   });
 
@@ -294,23 +296,49 @@
 
   // ───────────── 소리 ─────────────
   let bgmFade = 0;
-  function startBgm() {
+  bgm.volume = 0;
+  // 켤 때는 이어서 재생하며 서서히 키우고, 끌 때는 빠르게 줄인 뒤 멈춘다.
+  function setBgm(on) {
     clearInterval(bgmFade);
-    bgm.volume = BGM_VOLUME;
-    try { bgm.currentTime = 0; } catch (e) { /* 아직 불러오기 전 */ }
-    const p = bgm.play();
-    if (p) p.catch(() => { /* 배경음악 파일이 없어도 영상은 그대로 재생 */ });
-  }
-  // 서서히 줄인 뒤 멈춘다.
-  function stopBgm() {
-    clearInterval(bgmFade);
-    const from = bgm.volume, t0 = performance.now(), ms = 1400;
+    const from = bgm.volume, to = on ? BGM_VOLUME : 0, ms = on ? 900 : 350, t0 = performance.now();
+    if (on) { const p = bgm.play(); if (p) p.catch(() => { /* 아직 소리가 허용되지 않음 */ }); }
     bgmFade = setInterval(() => {
       const k = Math.min(1, (performance.now() - t0) / ms);
-      bgm.volume = from * (1 - k);
-      if (k >= 1) { clearInterval(bgmFade); bgm.pause(); }
-    }, 50);
+      bgm.volume = from + (to - from) * k;
+      if (k >= 1) { clearInterval(bgmFade); if (!on) bgm.pause(); }
+    }, 40);
   }
+  // 브라우저는 첫 클릭이나 키 입력 뒤에야 소리를 허용하므로, 시작 화면의 음악은 그때 켠다.
+  const kick = () => { if (app.dataset.screen === 'start' && bgm.paused) setBgm(true); };
+  ['pointerdown', 'pointerup', 'keydown', 'touchend'].forEach(t => addEventListener(t, kick, { capture: true, passive: true }));
+
+  // ───────────── 일시정지 ─────────────
+  const canPause = () => app.dataset.screen === 'play' && !state.asking && !!state.video;
+  function showPauseUi() {
+    pausedEl.hidden = !state.paused;
+    pauseBtn.setAttribute('aria-label', state.paused ? '계속 재생' : '일시정지');
+    pauseBtn.title = state.paused ? '계속 재생 (스페이스)' : '일시정지 (스페이스)';
+    $('use', pauseBtn).setAttribute('href', state.paused ? '#ic-play' : '#ic-pause');
+  }
+  function setPaused(on) {
+    if (!canPause()) return;
+    state.paused = on;
+    if (on) state.video.pause();
+    else { const p = state.video.play(); if (p) p.catch(() => { tap.hidden = false; }); }
+    showPauseUi();
+  }
+  const togglePause = () => setPaused(!state.paused);
+  pauseBtn.addEventListener('click', togglePause);
+  pausedEl.addEventListener('click', () => setPaused(false));
+  stage.addEventListener('click', togglePause);   // 영상을 눌러도 멈추고 이어 본다
+  addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.key.toLowerCase() !== 'k') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !canPause() || !pay.hidden) return;
+    const tag = e.target.tagName;
+    if (tag === 'INPUT' || tag === 'BUTTON') return;   // 버튼 위의 스페이스는 그 버튼을 누르는 키
+    e.preventDefault();
+    togglePause();
+  });
 
   // ───────────── 전체화면 ─────────────
   const fsBtn = $('#fs'), root = document.documentElement;
@@ -318,7 +346,8 @@
   const fsExit = document.exitFullscreen || document.webkitExitFullscreen;
   const fsActive = () => document.fullscreenElement || document.webkitFullscreenElement;
   if (fsEnter && fsExit) {   // 아이폰 사파리처럼 지원하지 않는 곳에서는 버튼을 숨긴 채 둔다
-    fsBtn.hidden = false;
+    const fsStart = $('#fs-start');   // 시작 화면의 전체화면 권장 버튼
+    fsBtn.hidden = false; fsStart.hidden = false;
     const toggle = () => {
       const p = fsActive() ? fsExit.call(document) : fsEnter.call(root);
       if (p && p.catch) p.catch(() => {});
@@ -328,8 +357,11 @@
       fsBtn.setAttribute('aria-label', on ? '전체화면 끄기' : '전체화면 켜기');
       fsBtn.title = on ? '전체화면 끄기 (F)' : '전체화면 (F)';
       $('use', fsBtn).setAttribute('href', on ? '#fs-off' : '#fs-on');
+      fsStart.classList.toggle('on', on);
+      $('span', fsStart).textContent = on ? '전체화면 켜짐' : '전체화면으로 보기';
     };
     fsBtn.addEventListener('click', toggle);
+    fsStart.addEventListener('click', toggle);
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
     addEventListener('keydown', e => {
@@ -347,13 +379,18 @@
   });
 
   // ───────────── 시작 ─────────────
+  // 이름은 반드시 받는다. 빈칸이면 안내하고 시작하지 않는다.
+  const askName = () => nameInput.setCustomValidity('이름을 입력해 주세요.');
+  nameInput.addEventListener('invalid', askName);
+  nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
   $('#start-form').addEventListener('submit', e => {
     e.preventDefault();
-    state.name = $('#name').value.trim().slice(0, 10);
+    const name = nameInput.value.trim().slice(0, 10);
+    if (!name) { askName(); nameInput.reportValidity(); nameInput.focus(); return; }
+    state.name = name;
     $('span', chip).textContent = `${who()}만을 위한 재생`;
     chip.hidden = false; muteBtn.hidden = false;
     app.dataset.screen = 'play';
-    startBgm();
     playClip('intro', 'fade');
   });
 

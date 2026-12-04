@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0C0B1C">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -27,6 +27,8 @@
   </symbol>
   <symbol id="lock" viewBox="0 0 24 24"><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/></symbol>
   <symbol id="snd-on" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z" fill="currentColor"/></symbol>
   <symbol id="fs-on" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="fs-off" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="snd-off" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -45,6 +47,7 @@
     <svg class="logo" role="img" aria-label="I-Tube"><use href="#logo"/></svg>
     <div class="top-right">
       <div class="chip" id="chip" hidden><i class="dot"></i><span></span></div>
+      <button class="icon-btn" id="pause" type="button" aria-label="일시정지" title="일시정지 (스페이스)" hidden><svg><use href="#ic-pause"/></svg></button>
       <button class="icon-btn" id="mute" type="button" aria-label="소리 끄기" hidden><svg><use href="#snd-on"/></svg></button>
       <button class="icon-btn" id="fs" type="button" aria-label="전체화면 켜기" title="전체화면 (F)" hidden><svg><use href="#fs-on"/></svg></button>
     </div>
@@ -56,13 +59,14 @@
     <h1 id="start-title">오늘의 주인공</h1>
     <p class="lead">선택에 따라 이야기와 결말이 달라지는,<br>당신만을 위한 영상입니다.</p>
     <form id="start-form" autocomplete="off">
-      <label for="name">이름을 알려주면 이야기가 당신을 부릅니다 <span>(선택)</span></label>
+      <label for="name">이름을 알려주세요. 이야기가 당신을 부릅니다.</label>
       <div class="start-row">
-        <input id="name" name="name" type="text" maxlength="10" placeholder="이름" inputmode="text" enterkeyhint="go">
+        <input id="name" name="name" type="text" maxlength="10" placeholder="예: 지안" inputmode="text" enterkeyhint="go" required>
         <button type="submit" class="primary">▶ 시작하기</button>
       </div>
     </form>
-    <p class="fine">소리가 나는 영상입니다 · 약 1분 · 이름은 이 화면 안에서만 쓰이고 어디에도 저장되거나 전송되지 않습니다.</p>
+    <button type="button" class="ghost fs-start" id="fs-start" hidden><svg aria-hidden="true"><use href="#fs-on"/></svg><span>전체화면으로 보기</span><b>권장</b></button>
+    <p class="fine">전체화면으로, 소리를 켜고 보는 것을 권장합니다 · 약 1분 · 이름은 이 화면 안에서만 쓰이고 어디에도 저장되거나 전송되지 않습니다.</p>
   </section>
 
   <!-- 선택지 -->
@@ -85,6 +89,10 @@
 
   <div class="notice" id="notice" hidden></div>
   <button class="tap" id="tap" type="button" hidden>▶ 눌러서 재생</button>
+  <button class="paused" id="paused" type="button" aria-label="계속 재생" hidden>
+    <span class="paused-ico"><svg aria-hidden="true"><use href="#ic-play"/></svg></span>
+    <span>일시정지 · 눌러서 계속 보기</span>
+  </button>
 
   <!-- 영상이 끝난 뒤: 로고, 마지막 대사, 추천 -->
   <section class="end" id="end" aria-label="영상이 끝났습니다" hidden>
@@ -109,7 +117,7 @@
   </div>
 </main>
 
-<audio id="bgm" src="assets/audio/bgm.mp3?v=2" loop preload="auto"></audio>
-<script src="app.js?v=2"></script>
+<audio id="bgm" src="assets/audio/bgm.mp3?v=3" loop preload="auto"></audio>
+<script src="app.js?v=3"></script>
 </body>
 </html>
