@@ -70,8 +70,9 @@
     'rest-maker': { code: 'rm', genre: '휴식', items: ['나만의 호수 만들기', '밤하늘에 별자리 그리기', '오늘의 날씨는 내가 정한다'] },
   };
 
-  const SFX_VOLUME = 0.85;   // 영상에 들어 있는 효과음
-  const BGM_VOLUME = 0.32;   // 클립을 넘나들며 이어지는 배경음악
+  const SFX_VOLUME = 1;      // 영상에 들어 있는 효과음
+  // 배경음악은 파일 자체를 16dB 낮춰 두었다. 아이폰은 volume 설정을 무시하기 때문이다.
+  const BGM_VOLUME = 0.9;
 
   // ───────────── 화면 요소 ─────────────
   const $ = (s, r = document) => r.querySelector(s);
@@ -189,7 +190,9 @@
     state.asking = true;
     nodes[c.step].classList.add('now');
     say(resolve(c.ask));
-    showChoices(c.choices === 'ending' ? ENDING_CHOICES : c.choices);
+    const last = c.choices === 'ending';
+    if (last) stopBgm();   // 마지막 선택부터는 음악 없이 영상 소리만
+    showChoices(last ? ENDING_CHOICES : c.choices);
   }
 
   function showChoices(list) {
@@ -271,6 +274,7 @@
     endEl.hidden = true;
     state.path = []; state.tags = [];
     app.dataset.screen = 'play';
+    startBgm();
     playClip('intro', 'flash');
   });
 
@@ -289,6 +293,51 @@
   pay.addEventListener('click', e => { if (e.target === pay) closePay(); });
 
   // ───────────── 소리 ─────────────
+  let bgmFade = 0;
+  function startBgm() {
+    clearInterval(bgmFade);
+    bgm.volume = BGM_VOLUME;
+    try { bgm.currentTime = 0; } catch (e) { /* 아직 불러오기 전 */ }
+    const p = bgm.play();
+    if (p) p.catch(() => { /* 배경음악 파일이 없어도 영상은 그대로 재생 */ });
+  }
+  // 서서히 줄인 뒤 멈춘다.
+  function stopBgm() {
+    clearInterval(bgmFade);
+    const from = bgm.volume, t0 = performance.now(), ms = 1400;
+    bgmFade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      bgm.volume = from * (1 - k);
+      if (k >= 1) { clearInterval(bgmFade); bgm.pause(); }
+    }, 50);
+  }
+
+  // ───────────── 전체화면 ─────────────
+  const fsBtn = $('#fs'), root = document.documentElement;
+  const fsEnter = root.requestFullscreen || root.webkitRequestFullscreen;
+  const fsExit = document.exitFullscreen || document.webkitExitFullscreen;
+  const fsActive = () => document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEnter && fsExit) {   // 아이폰 사파리처럼 지원하지 않는 곳에서는 버튼을 숨긴 채 둔다
+    fsBtn.hidden = false;
+    const toggle = () => {
+      const p = fsActive() ? fsExit.call(document) : fsEnter.call(root);
+      if (p && p.catch) p.catch(() => {});
+    };
+    const sync = () => {
+      const on = !!fsActive();
+      fsBtn.setAttribute('aria-label', on ? '전체화면 끄기' : '전체화면 켜기');
+      fsBtn.title = on ? '전체화면 끄기 (F)' : '전체화면 (F)';
+      $('use', fsBtn).setAttribute('href', on ? '#fs-off' : '#fs-on');
+    };
+    fsBtn.addEventListener('click', toggle);
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    addEventListener('keydown', e => {
+      if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+      toggle();
+    });
+  }
+
   muteBtn.addEventListener('click', () => {
     state.muted = !state.muted;
     Object.values(videos).forEach(v => { v.muted = state.muted; });
@@ -304,9 +353,7 @@
     $('span', chip).textContent = `${who()}만을 위한 재생`;
     chip.hidden = false; muteBtn.hidden = false;
     app.dataset.screen = 'play';
-    bgm.volume = BGM_VOLUME;
-    const p = bgm.play();
-    if (p) p.catch(() => { /* 배경음악 파일이 없어도 영상은 그대로 재생 */ });
+    startBgm();
     playClip('intro', 'fade');
   });
 
